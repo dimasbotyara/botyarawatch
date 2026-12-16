@@ -72,10 +72,7 @@ def get_online_users():
     online = []
     for sid, user in users.items():
         if now - user.get('last_heartbeat', 0) < HEARTBEAT_TIMEOUT_SECONDS:
-            user['online'] = True
             online.append(user)
-        else:
-            user['online'] = False
     return online
 
 
@@ -249,6 +246,7 @@ def vote_timer():
                     f"⏰ Vote timed out. Rejected."
                 )
                 active_vote = None
+                last_vote_time = time.time()
                 broadcast_state()
 
 
@@ -392,12 +390,25 @@ def handle_connect():
 
 @socketio.on('disconnect')
 def handle_disconnect():
-    global leader_nickname
     sid = request.sid
-    if sid in users:
-        nickname = users[sid]['nickname']
-        users[sid]['online'] = False
-        # Не удаляем сразу — heartbeat_checker разберётся
+    user = users.pop(sid, None)
+    if not user:
+        return
+    nickname = user['nickname']
+    add_system_message(f"👋 {nickname} отключился", f"👋 {nickname} disconnected")
+    if active_vote:
+        active_vote['votes_yes'].discard(nickname)
+        active_vote['votes_no'].discard(nickname)
+        eligible = get_online_nicknames()
+        if active_vote['type'] == 'change_leader':
+            eligible = [n for n in eligible if n != leader_nickname]
+        active_vote['required'] = max(1, math.ceil(len(eligible) / 2))
+        check_vote_result()
+    if nickname == leader_nickname:
+        transfer_leadership(f"Лидер {nickname} отключился. ",
+                            f"Leader {nickname} disconnected. ")
+    broadcast_users()
+    broadcast_state()
 
 
 @socketio.on('join')
@@ -494,12 +505,13 @@ def handle_sync_time(data):
 @socketio.on('pause')
 def handle_pause(data):
     """Любой может ставить на паузу."""
-    global is_playing, paused_by
+    global is_playing, paused_by, current_time
     sid = request.sid
     if sid not in users:
         return
 
     is_playing = False
+    current_time = data.get('time', current_time)
     paused_by = users[sid]['nickname']
 
     add_system_message(
@@ -516,7 +528,7 @@ def handle_pause(data):
 @socketio.on('resume')
 def handle_resume(data):
     """Только лидер может снимать с паузы."""
-    global is_playing, paused_by
+    global is_playing, paused_by, current_time
     sid = request.sid
     if sid not in users:
         return
@@ -525,6 +537,7 @@ def handle_resume(data):
         return
 
     is_playing = True
+    current_time = data.get('time', current_time)
     paused_by = None
 
     socketio.emit('video_resume', {
@@ -666,7 +679,7 @@ def handle_playlist_add_local(data):
 @socketio.on('playlist_remove')
 def handle_playlist_remove(data):
     """Удаление из плейлиста (только лидер)."""
-    global current_video_index
+    global current_video_index, current_time, is_playing, paused_by
     sid = request.sid
     if sid not in users:
         return
@@ -679,13 +692,18 @@ def handle_playlist_remove(data):
         if index < current_video_index:
             current_video_index -= 1
         elif index == current_video_index:
-            if current_video_index >= len(playlist):
-                current_video_index = max(0, len(playlist) - 1)
+            current_time = 0
+            paused_by = None
+            if not playlist:
+                current_video_index = -1
+                is_playing = False
+            elif current_video_index >= len(playlist):
+                current_video_index = len(playlist) - 1
 
         broadcast_state()
 
 
-socketio.on('vote_start')
+@socketio.on('vote_start')
 def handle_vote_start(data):
     global active_vote, last_vote_time
     sid = request.sid

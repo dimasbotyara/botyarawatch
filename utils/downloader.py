@@ -66,7 +66,7 @@ class VideoDownloader:
             duration = info['duration']
 
             # Проверяем кеш
-            cached = find_cached_video(title)
+            cached = find_cached_video(url)
             if cached:
                 self.socketio.emit('download_progress', {
                     'download_id': download_id,

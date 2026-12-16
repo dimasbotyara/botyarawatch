@@ -19,6 +19,7 @@ def cleanup_old_videos():
 
         if watched:
             max_age = VIDEO_WATCHED_AGE_DAYS * 86400
+            downloaded_at = info.get('watched_at', downloaded_at)
         else:
             max_age = VIDEO_MAX_AGE_DAYS * 86400
 

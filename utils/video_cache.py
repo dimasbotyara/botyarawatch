@@ -20,11 +20,11 @@ def _save_metadata(data):
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
-def find_cached_video(title):
-    """Ищет видео по названию в кеше. Возвращает путь к файлу или None."""
+def find_cached_video(source_url):
+    """Ищет видео по исходному URL. Возвращает метаданные или None."""
     metadata = _load_metadata()
     for video_id, info in metadata.items():
-        if info.get('title', '').strip().lower() == title.strip().lower():
+        if source_url and info.get('source_url') == source_url:
             filepath = info.get('filepath', '')
             if os.path.exists(filepath):
                 return info

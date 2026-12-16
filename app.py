@@ -420,17 +420,30 @@ def handle_join(data):
     if not nickname:
         nickname = 'Anonymous'
 
-    # Проверяем, не занят ли ник
-    for s, u in users.items():
-        if u['nickname'] == nickname and u.get('online', False) and s != sid:
+    # Cookie identifies a browser, not an IP: several people may share an IP.
+    browser_id = request.cookies.get('botyara_uuid', '')
+    now = time.time()
+    previous_sessions = []
+    for old_sid, user in list(users.items()):
+        if old_sid == sid or user['nickname'] != nickname:
+            continue
+        online = now - user.get('last_heartbeat', 0) < HEARTBEAT_TIMEOUT_SECONDS
+        same_browser = bool(browser_id and browser_id == user.get('uuid'))
+        if online and not same_browser:
             emit('join_error', {'message': 'Nickname taken', 'message_ru': 'Ник занят'})
             return
+        previous_sessions.append(old_sid)
+
+    # Retire the old socket without treating a page reload as a user leaving.
+    for old_sid in previous_sessions:
+        users.pop(old_sid, None)
+        socketio.emit('session_replaced', to=old_sid)
 
     users[sid] = {
         'nickname': nickname,
-        'uuid': data.get('uuid', ''),
+        'uuid': browser_id,
         'ip': request.remote_addr,
-        'last_heartbeat': time.time(),
+        'last_heartbeat': now,
         'online': True
     }
 
@@ -438,10 +451,11 @@ def handle_join(data):
     if leader_nickname is None or leader_nickname not in get_online_nicknames():
         leader_nickname = nickname
 
-    add_system_message(
-        f"👋 {nickname} присоединился",
-        f"👋 {nickname} joined"
-    )
+    if not previous_sessions:
+        add_system_message(
+            f"👋 {nickname} присоединился",
+            f"👋 {nickname} joined"
+        )
 
     # Отправляем полное состояние новому пользователю
     emit('join_success', {

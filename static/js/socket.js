@@ -44,6 +44,18 @@ function initSocket() {
         }
     });
 
+    socket.on('session_replaced', () => {
+        appState.nickname = '';
+        document.getElementById('app').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+        const errEl = document.getElementById('login-error');
+        if (errEl) {
+            errEl.textContent = currentLang === 'ru'
+                ? 'Этот ник открыт в другой вкладке. Войдите снова, чтобы продолжить здесь.'
+                : 'This nickname is open in another tab. Join again to continue here.';
+        }
+    });
+
     socket.on('join_error', (data) => {
         const errEl = document.getElementById('login-error');
         if (errEl) {
@@ -98,11 +110,6 @@ function initSocket() {
 }
 
 function joinRoom(nickname) {
-    const uuid = getCookie('botyara_uuid') || '';
-    socket.emit('join', { nickname, uuid });
+    socket.emit('join', { nickname });
 }
 
-function getCookie(name) {
-    const v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
-    return v ? v[2] : null;
-}

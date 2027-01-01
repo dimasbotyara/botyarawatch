@@ -41,6 +41,9 @@ function renderPlaylist() {
 
 function escapeHtml(text) {
     const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    div.textContent = text ?? '';
+    // innerHTML-сериализация экранирует <>&, но НЕ кавычки. Без этого
+    // title="...${escapeHtml(title)}" можно было выбить из атрибута
+    // кавычкой в заголовке видео/нике (XSS через атрибут).
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }

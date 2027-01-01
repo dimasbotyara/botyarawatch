@@ -53,6 +53,9 @@ function initUpload() {
     fileInput.addEventListener('change', () => {
         if (fileInput.files.length > 0) {
             uploadLocalFile(fileInput.files[0]);
+            // Сбрасываем значение: иначе повторный выбор того же файла
+            // не вызовет событие change.
+            fileInput.value = '';
         }
     });
 
@@ -144,6 +147,7 @@ function showDownloadProgress() {
 }
 
 function resetDownloadProgress() {
+    activeDownloadId = null;
     const el = document.getElementById('download-progress');
     if (el) el.classList.add('hidden');
     const barEl = document.getElementById('download-bar');
@@ -162,6 +166,15 @@ function resetDownloadProgress() {
 }
 
 function handleDownloadProgress(data) {
+    if (!data) return;
+    // Чужие загрузки игнорируем: раньше событие 'complete' приходило всем,
+    // и каждый клиент добавлял видео в плейлист (дубли).
+    if (activeDownloadId && data.download_id && data.download_id !== activeDownloadId) {
+        return;
+    }
+    if (data.status === 'complete' || data.status === 'cached' || data.status === 'error') {
+        activeDownloadId = null;
+    }
     const progressEl = document.getElementById('download-progress');
     const titleEl = document.getElementById('download-title');
     const barEl = document.getElementById('download-bar');
@@ -232,7 +245,7 @@ function handleDownloadProgress(data) {
 function formatBytes(bytes) {
     if (bytes === 0) return '0 B';
     const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }

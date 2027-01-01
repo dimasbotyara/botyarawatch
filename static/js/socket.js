@@ -37,7 +37,12 @@ function initSocket() {
         // Sync state
         handleStateSync(data.state);
 
-        // Load chat history
+        // Load chat history. Контейнер очищаем: при реконнекте сокета
+        // join происходит повторно, и раньше вся история дублировалась в UI.
+        const chatContainer = document.getElementById('chat-messages');
+        if (chatContainer) chatContainer.innerHTML = '';
+        chatUnread = 0;
+        updateChatBadge();
         if (data.chat_history) {
             data.chat_history.forEach(msg => appendChatMessage(msg, false));
             scrollChatToBottom();
@@ -46,6 +51,13 @@ function initSocket() {
 
     socket.on('session_replaced', () => {
         appState.nickname = '';
+        // Останавливаем звук в заменённой вкладке: раньше видео играло
+        // дальше уже за экраном логина.
+        if (typeof videoEl !== 'undefined' && videoEl) {
+            videoEl.pause();
+            videoEl.removeAttribute('src');
+            videoEl.load();
+        }
         document.getElementById('app').classList.add('hidden');
         document.getElementById('login-screen').classList.remove('hidden');
         const errEl = document.getElementById('login-error');
@@ -57,9 +69,19 @@ function initSocket() {
     });
 
     socket.on('join_error', (data) => {
+        const message = currentLang === 'ru' ? (data.message_ru || data.message) : data.message;
+        const appEl = document.getElementById('app');
+        if (appEl && !appEl.classList.contains('hidden')) {
+            // Ошибка смены ника из настроек: показываем уведомлением поверх
+            // приложения (экран логина скрыт) и возвращаем поле к текущему нику.
+            showNotification(message);
+            const nickInput = document.getElementById('setting-nickname');
+            if (nickInput) nickInput.value = appState.nickname || '';
+            return;
+        }
         const errEl = document.getElementById('login-error');
         if (errEl) {
-            errEl.textContent = currentLang === 'ru' ? data.message_ru : data.message;
+            errEl.textContent = message;
         }
     });
 
@@ -70,6 +92,8 @@ function initSocket() {
     socket.on('users_update', (data) => {
         appState.users = data.users;
         updateHeaderInfo();
+        // Список кандидатов в лидеры зависит от онлайна
+        if (typeof renderVoting === 'function') renderVoting();
     });
 
     socket.on('time_update', (data) => {
@@ -97,7 +121,12 @@ function initSocket() {
     });
 
     socket.on('download_started', (data) => {
-        // Noop — handled in upload.js
+        // Запоминаем свою загрузку: события прогресса/завершения чужих
+        // загрузок обрабатывать нельзя (иначе каждый клиент добавлял
+        // скачанное видео в плейлист).
+        if (data && data.download_id) {
+            activeDownloadId = data.download_id;
+        }
     });
 
     socket.on('not_leader', () => {

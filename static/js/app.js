@@ -21,7 +21,9 @@ function updateHeaderInfo() {
 
     if (leaderEl) {
         const isMe = appState.leader === appState.nickname;
-        leaderEl.innerHTML = `<span class="nf nf-md-crown"></span> ${t('header.leader')}: ${appState.leader || '—'} ${isMe ? t('header.you') : ''}`;
+        // Ник лидера раньше вставлялся в innerHTML без экранирования —
+        // любой участник мог подобрать себе ник-«картинку» с onerror.
+        leaderEl.innerHTML = `<span class="nf nf-md-crown"></span> ${t('header.leader')}: ${escapeHtml(appState.leader || '—')} ${isMe ? t('header.you') : ''}`;
     }
 }
 

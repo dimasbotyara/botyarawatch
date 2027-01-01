@@ -25,7 +25,8 @@ function appendChatMessage(msg, notify) {
     if (!container) return;
 
     const el = document.createElement('div');
-    const time = new Date(msg.timestamp * 1000);
+    const ts = Number(msg.timestamp);
+    const time = Number.isFinite(ts) ? new Date(ts * 1000) : new Date();
     const timeStr = time.getHours().toString().padStart(2, '0') + ':' +
                     time.getMinutes().toString().padStart(2, '0');
 

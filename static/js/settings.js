@@ -155,6 +155,22 @@ function initSettings() {
 
     if (nicknameInput) {
         nicknameInput.value = settings.nickname;
+        // Раньше поле «Никнейм» в настройках было мертвым: у него не было
+        // обработчика, и смена ника из настроек не применялась никогда.
+        // appState.nickname/localStorage обновит join_success с сервера;
+        // если ник занят, join_error покажет уведомление и откатит поле.
+        nicknameInput.addEventListener('change', () => {
+            const newNick = nicknameInput.value.trim().slice(0, 20);
+            if (!newNick || newNick === appState.nickname) {
+                nicknameInput.value = appState.nickname || '';
+                return;
+            }
+            if (socket && socket.connected) {
+                joinRoom(newNick);
+            } else {
+                nicknameInput.value = appState.nickname || '';
+            }
+        });
     }
 
     // Settings modal

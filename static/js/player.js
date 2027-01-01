@@ -300,12 +300,20 @@ function handleStateSync(state) {
         if (videoEl && videoEl.readyState >= 1) {
             syncVideoState();
         } else if (videoEl) {
-            videoEl.addEventListener('loadedmetadata', () => {
+            // onloadedmetadata (перезапись), а не addEventListener на каждый
+            // state_sync: раньше слушатели копились пачками до загрузки видео.
+            videoEl.onloadedmetadata = () => {
                 syncVideoState();
-            }, { once: true });
+            };
         }
     } else {
-        if (videoEl) videoEl.src = '';
+        if (videoEl) {
+            videoEl.pause();
+            // removeAttribute, а не src='': пустая строка резолвится в URL
+            // текущей страницы, и браузер мог попытаться играть саму страницу.
+            videoEl.removeAttribute('src');
+            videoEl.load();
+        }
         document.getElementById('no-video-placeholder').classList.remove('hidden');
     }
 

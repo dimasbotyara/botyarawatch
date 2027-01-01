@@ -89,8 +89,9 @@ function renderActiveVote(container) {
     const remaining = Math.max(0, vote.timeout - elapsed);
     const pct = ((vote.timeout - remaining) / vote.timeout) * 100;
 
+    // target раньше вставлялся в innerHTML без экранирования
     const typeText = vote.type === 'skip' ? t('vote.skip_title') :
-                     t('vote.leader_title') + (vote.target ? ` → ${vote.target}` : '');
+                     t('vote.leader_title') + (vote.target ? ` → ${escapeHtml(vote.target)}` : '');
 
     const yesCount = vote.votes_yes ? vote.votes_yes.length : 0;
     const noCount = vote.votes_no ? vote.votes_no.length : 0;
